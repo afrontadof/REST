@@ -1,32 +1,45 @@
 package com.example.libros;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicLong;
 
 @RestController
 @RequestMapping("/api/libros")
 public class LibroController {
 
-    private final List<Libro> libros = new CopyOnWriteArrayList<>();
-    private final AtomicLong contador = new AtomicLong(1);
+    private final LibroRepository repositorio;
 
-    public LibroController() {
-        libros.add(new Libro(contador.getAndIncrement(), "Cien años de soledad", "Gabriel García Márquez", 1967, 45.90));
+    public LibroController(LibroRepository repositorio) {
+        this.repositorio = repositorio;
     }
 
+    // GET /api/libros -> todos los libros
     @GetMapping
     public List<Libro> listar() {
-        return libros;
+        return repositorio.findAll();
     }
 
-    @PostMapping 
+    // POST /api/libros -> registra un libro nuevo; el id lo genera la BD
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public Libro crear(@RequestBody Libro nuevo) {
-        Libro guardado = new Libro(contador.getAndIncrement(), nuevo.titulo(), nuevo.autor(), nuevo.anio(), nuevo.precio());
-        libros.add(guardado);
-        return guardado;
+        if (esVacio(nuevo.getTitulo()) || esVacio(nuevo.getAutor()) || esVacio(nuevo.getIsbn())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "titulo, autor e isbn son obligatorios");
+        }
+        // Se crea un objeto nuevo para ignorar cualquier "id" enviado por el cliente
+        return repositorio.save(new Libro(nuevo.getTitulo(), nuevo.getAutor(), nuevo.getIsbn()));
+    }
+
+    private boolean esVacio(String valor) {
+        return valor == null || valor.isBlank();
     }
 }
